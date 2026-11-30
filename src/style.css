@@ -1001,7 +1001,7 @@ body.menu-open .menu__nav a:nth-child(4) {
 .case {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.6fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 0.88fr);
   margin-top: 1.2rem;
   overflow: hidden;
   border: 1px solid var(--line-strong);
@@ -1023,6 +1023,7 @@ body.menu-open .menu__nav a:nth-child(4) {
   min-width: 0;
   padding: clamp(1rem, 2vw, 1.4rem);
   border-right: 1px solid var(--line);
+  align-self: start;
 }
 .case__chart-head,
 .case__chart-foot {
@@ -1039,12 +1040,13 @@ body.menu-open .menu__nav a:nth-child(4) {
   color: var(--violet-bright);
 }
 .case__chart-body {
-  margin: 0.7rem 0;
+  margin: 0.75rem 0;
 }
 .case__chart-body svg {
+  display: block;
   width: 100%;
-  height: auto;
-  overflow: visible;
+  height: clamp(220px, 28vw, 320px);
+  overflow: hidden;
 }
 
 .case__readout {
@@ -1052,6 +1054,7 @@ body.menu-open .menu__nav a:nth-child(4) {
   flex-direction: column;
   min-width: 0;
   padding: clamp(1rem, 2vw, 1.4rem);
+  min-height: 0;
 }
 
 .case__verdict {
