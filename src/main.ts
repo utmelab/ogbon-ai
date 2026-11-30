@@ -204,6 +204,115 @@ function decisionChartMarkup(record: DecisionRecord) {
   </svg>`
 }
 
+type Ohlc = [number, number, number, number, number]
+
+type Market = {
+  id: string
+  symbol: string
+  name: string
+  badge: string
+  kind: 'crypto' | 'fx'
+  coinId?: string
+  base?: string
+  quote?: string
+  digits: number
+}
+
+const liveMarkets: Market[] = [
+  { id: 'btc', symbol: 'BTC/USD', name: 'Bitcoin / US Dollar', badge: 'BTC', kind: 'crypto', coinId: 'bitcoin', digits: 2 },
+  { id: 'eth', symbol: 'ETH/USD', name: 'Ethereum / US Dollar', badge: 'ETH', kind: 'crypto', coinId: 'ethereum', digits: 2 },
+  { id: 'sol', symbol: 'SOL/USD', name: 'Solana / US Dollar', badge: 'SOL', kind: 'crypto', coinId: 'solana', digits: 2 },
+  { id: 'eur', symbol: 'EUR/USD', name: 'Euro / US Dollar', badge: 'FX', kind: 'fx', base: 'EUR', quote: 'USD', digits: 4 },
+  { id: 'gbp', symbol: 'GBP/USD', name: 'British Pound / US Dollar', badge: 'FX', kind: 'fx', base: 'GBP', quote: 'USD', digits: 4 },
+  { id: 'jpy', symbol: 'USD/JPY', name: 'US Dollar / Japanese Yen', badge: 'FX', kind: 'fx', base: 'USD', quote: 'JPY', digits: 3 },
+]
+
+const formatters = new Map<number, Intl.NumberFormat>()
+function formatPrice(value: number, digits: number) {
+  let formatter = formatters.get(digits)
+  if (!formatter) {
+    formatter = new Intl.NumberFormat('en-US', {
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
+    })
+    formatters.set(digits, formatter)
+  }
+  return formatter.format(value)
+}
+
+function terminalChartMarkup(candles: Ohlc[], symbol: string, digits: number) {
+  const lows = candles.map((candle) => candle[3]!)
+  const highs = candles.map((candle) => candle[2]!)
+  const min = Math.min(...lows)
+  const max = Math.max(...highs)
+  const spread = max - min || max * 0.001
+  const lo = min - spread * 0.08
+  const hi = max + spread * 0.08
+  const y = (value: number) => 10 + (1 - (value - lo) / (hi - lo)) * 190
+  const x = (index: number) => 8 + (index / Math.max(1, candles.length - 1)) * 644
+  const bodyWidth = Math.max(2, Math.min(7, 644 / candles.length / 2))
+
+  const grid = [0, 1, 2, 3]
+    .map((index) => `<line x1="0" y1="${26 + index * 56}" x2="720" y2="${26 + index * 56}"/>`)
+    .join('')
+
+  const bars = candles
+    .map((candle, index) => {
+      const [, open, high, low, close] = candle
+      const up = close >= open
+      const cx = x(index)
+      const top = y(Math.max(open, close))
+      const bottom = y(Math.min(open, close))
+      return `<line x1="${cx.toFixed(1)}" y1="${y(high).toFixed(1)}" x2="${cx.toFixed(1)}" y2="${y(low).toFixed(1)}" class="candle-wick ${up ? 'is-up' : 'is-down'}"/><rect x="${(cx - bodyWidth / 2).toFixed(1)}" y="${top.toFixed(1)}" width="${bodyWidth.toFixed(1)}" height="${Math.max(1.4, bottom - top).toFixed(1)}" class="candle-body ${up ? 'is-up' : 'is-down'}"/>`
+    })
+    .join('')
+
+  const line = candles
+    .map((candle, index) => `${index === 0 ? 'M' : 'L'}${x(index).toFixed(1)} ${y(candle[4]!).toFixed(1)}`)
+    .join(' ')
+  const last = candles[candles.length - 1]!
+
+  return `<svg viewBox="0 0 720 220" preserveAspectRatio="none" role="img" aria-label="Live ${symbol} price chart, last 24 hours">
+    <g class="chart-grid">${grid}</g>
+    <line class="chart-level" x1="0" y1="${y(max).toFixed(1)}" x2="658" y2="${y(max).toFixed(1)}"/>
+    <text class="chart-label chart-label--resistance" x="662" y="${(y(max) + 3).toFixed(1)}">${formatPrice(max, digits)}</text>
+    <line class="chart-level chart-level--support" x1="0" y1="${y(min).toFixed(1)}" x2="658" y2="${y(min).toFixed(1)}"/>
+    <text class="chart-label chart-label--support" x="662" y="${(y(min) + 3).toFixed(1)}">${formatPrice(min, digits)}</text>
+    <g class="chart-candles">${bars}</g>
+    <path class="chart-line" pathLength="1" d="${line}"></path>
+    <circle class="chart-end" cx="${x(candles.length - 1).toFixed(1)}" cy="${y(last[4]!).toFixed(1)}" r="3.5"/>
+  </svg>`
+}
+
+function fxChartMarkup(values: number[], symbol: string, digits: number) {
+  const min = Math.min(...values)
+  const max = Math.max(...values)
+  const spread = max - min || max * 0.0001
+  const lo = min - spread * 0.12
+  const hi = max + spread * 0.12
+  const y = (value: number) => 14 + (1 - (value - lo) / (hi - lo)) * 182
+  const x = (index: number) => 8 + (index / Math.max(1, values.length - 1)) * 644
+
+  const grid = [0, 1, 2, 3]
+    .map((index) => `<line x1="0" y1="${26 + index * 56}" x2="720" y2="${26 + index * 56}"/>`)
+    .join('')
+  const line = values
+    .map((value, index) => `${index === 0 ? 'M' : 'L'}${x(index).toFixed(1)} ${y(value).toFixed(1)}`)
+    .join(' ')
+  const area = `${line} L${x(values.length - 1).toFixed(1)} 210 L${x(0).toFixed(1)} 210 Z`
+
+  return `<svg viewBox="0 0 720 220" preserveAspectRatio="none" role="img" aria-label="Live ${symbol} rate chart, last 10 days">
+    <g class="chart-grid">${grid}</g>
+    <line class="chart-level" x1="0" y1="${y(max).toFixed(1)}" x2="658" y2="${y(max).toFixed(1)}"/>
+    <text class="chart-label chart-label--resistance" x="662" y="${(y(max) + 3).toFixed(1)}">${formatPrice(max, digits)}</text>
+    <line class="chart-level chart-level--support" x1="0" y1="${y(min).toFixed(1)}" x2="658" y2="${y(min).toFixed(1)}"/>
+    <text class="chart-label chart-label--support" x="662" y="${(y(min) + 3).toFixed(1)}">${formatPrice(min, digits)}</text>
+    <path class="chart-area" d="${area}"></path>
+    <path class="chart-line chart-line--fx" pathLength="1" d="${line}"></path>
+    <circle class="chart-end" cx="${x(values.length - 1).toFixed(1)}" cy="${y(values[values.length - 1]!).toFixed(1)}" r="3.5"/>
+  </svg>`
+}
+
 /* ------------------------------------------------------------------
    Page
    ------------------------------------------------------------------ */
@@ -221,12 +330,12 @@ app.innerHTML = `
       <svg class="brand__bolt" aria-hidden="true"><use href="#bolt"></use></svg>
       <span class="brand__word">ỌGBỌN</span>
       <span class="brand__slash" aria-hidden="true">/</span>
-      <span class="brand__desc">Market Intelligence</span>
+      <span class="brand__desc">AI Brokerage</span>
     </a>
     <nav class="nav" aria-label="Primary">
-      <a href="#intelligence">Intelligence</a>
+      <a href="#intelligence">Platform</a>
       <a href="#decisions">Decisions</a>
-      <a href="#human">Human</a>
+      <a href="#human">Control</a>
     </nav>
     <div class="topbar__end">
       <span class="status"><i class="status__dot" aria-hidden="true"></i>System online</span>
@@ -244,9 +353,9 @@ app.innerHTML = `
 
 <div class="menu" id="menu" aria-hidden="true" data-menu>
   <nav class="menu__nav" aria-label="Mobile">
-    <a href="#intelligence"><span>01</span> Intelligence</a>
+    <a href="#intelligence"><span>01</span> Platform</a>
     <a href="#decisions"><span>02</span> Decisions</a>
-    <a href="#human"><span>03</span> Human</a>
+    <a href="#human"><span>03</span> Control</a>
     <a href="/access.html"><span>04</span> Enter system</a>
   </nav>
   <div class="menu__foot">
@@ -264,15 +373,15 @@ app.innerHTML = `
       <div class="hero__copy">
         <p class="kicker">
           <span class="kicker__dot" aria-hidden="true"></span>
-          Institutional market intelligence
-          <span class="kicker__tag">Private node</span>
+          Private AI brokerage
+          <span class="kicker__tag">By invitation</span>
         </p>
         <h1 class="hero__title">
-          The AI <em>reasons.</em><br />You decide.
+          Trade with <em>clarity.</em>
         </h1>
         <p class="hero__sub">
-          Live institutional flow, weighed in real time. Each call comes with
-          evidence, risk, and a reason.
+          ỌGBỌN reads the market, frames the risk, and prepares each trade.
+          Every decision stays with you.
         </p>
         <div class="hero__actions">
           <a class="btn btn--primary" href="/access.html">
@@ -287,33 +396,87 @@ app.innerHTML = `
       </div>
 
       <div class="hero__core">
-        <div class="core">
-          <canvas class="core__canvas" data-neural aria-hidden="true"></canvas>
-          <span class="core__label core__label--tl"><b>Input</b>Institutional flow</span>
-          <span class="core__label core__label--tr"><b>Context</b>Real-time</span>
-          <span class="core__label core__label--bl"><b>Risk</b>Defined</span>
-          <span class="core__label core__label--br"><b>Reasoning</b>Explained</span>
-          <div class="core__center">
-            <span class="core__center-k">Verdict</span>
-            <strong class="core__center-v">LONG</strong>
-            <span class="core__center-s">Awaiting your review</span>
+        <div class="terminal" aria-label="Live ỌGBỌN terminal">
+          <div class="terminal__bar">
+            <span class="terminal__title"><i aria-hidden="true"></i>ỌGBỌN <span>/ Terminal</span></span>
+            <span class="terminal__tag">Live markets</span>
           </div>
-        </div>
-        <div class="core__readout">
-          <span>Model Ọ-1</span>
-          <span>Signals 14/14</span>
-          <span>Latency 42ms</span>
+          <div class="terminal__instrument">
+            <div class="terminal__pair">
+              <span class="terminal__pair-badge" data-live-badge>BTC</span>
+              <span class="terminal__pair-name"><strong data-live-symbol>BTC/USD</strong><span data-live-name>Bitcoin / US Dollar</span></span>
+              <button class="terminal__pair-select" type="button" data-market-toggle aria-expanded="false" aria-controls="terminal-market-menu" aria-label="Choose another market">
+                <svg viewBox="0 0 10 6" aria-hidden="true"><path d="M1 1l4 4 4-4"/></svg>
+              </button>
+              <div class="terminal__market-menu" id="terminal-market-menu" data-market-menu hidden>
+                ${(['crypto', 'fx'] as const)
+                  .map(
+                    (kind) => `<span class="terminal__market-menu-title">${kind === 'crypto' ? 'Crypto' : 'FX'}</span>
+                    ${liveMarkets
+                      .filter((market) => market.kind === kind)
+                      .map(
+                        (market, index) => `<button class="terminal__market-option${index === 0 && kind === 'crypto' ? ' is-active' : ''}" type="button" aria-pressed="${index === 0 && kind === 'crypto'}" data-market-id="${market.id}"><i aria-hidden="true"></i><b>${market.symbol}</b><span>${market.name}</span></button>`,
+                      )
+                      .join('')}`,
+                  )
+                  .join('')}
+              </div>
+            </div>
+            <div class="terminal__price"><strong data-live-price>—</strong><span data-live-change>—</span></div>
+          </div>
+          <div class="terminal__chart" data-terminal-chart aria-label="Live BTC/USD chart" role="img"></div>
+          <div class="terminal__signal">
+            <div class="terminal__signal-head">
+              <span>Market snapshot</span>
+              <span data-live-source>Source: CoinGecko</span>
+            </div>
+            <div class="terminal__signal-main">
+              <span class="terminal__signal-k">Session</span>
+              <strong class="terminal__signal-v" data-live-session>—</strong>
+              <span class="terminal__signal-conf"><span class="terminal__signal-k" data-live-period>24h change</span><strong data-live-change-main>—</strong></span>
+            </div>
+            <div class="terminal__levels">
+              <div><span data-live-level-1>Open</span><b data-live-open>—</b></div>
+              <div><span data-live-level-2>High</span><b data-live-high>—</b></div>
+              <div><span data-live-level-3>Low</span><b data-live-low>—</b></div>
+            </div>
+            <p class="terminal__reason" data-live-reason>Live 30-minute candles. Refreshed every 60 seconds.</p>
+            <div class="terminal__signal-foot">
+              <span><i aria-hidden="true"></i><span data-live-status>—</span></span>
+            </div>
+          </div>
         </div>
       </div>
     </div>
   </section>
 
+  <div class="wrap">
+    <div class="trustbar" data-reveal>
+      <div class="trustbar__item">
+        <span class="trustbar__k">01 · Read</span>
+        <span class="trustbar__v">Live market context</span>
+      </div>
+      <div class="trustbar__item">
+        <span class="trustbar__k">02 · Reason</span>
+        <span class="trustbar__v">Evidence, not noise</span>
+      </div>
+      <div class="trustbar__item">
+        <span class="trustbar__k">03 · Risk</span>
+        <span class="trustbar__v">Defined before entry</span>
+      </div>
+      <div class="trustbar__item">
+        <span class="trustbar__k">04 · Decide</span>
+        <span class="trustbar__v">Always in your hands</span>
+      </div>
+    </div>
+  </div>
+
   <section class="section intelligence" id="intelligence">
     <div class="wrap">
       <div class="section__head section__head--split" data-reveal>
         <div>
-          <p class="eyebrow"><span>01</span> The edge</p>
-          <h2 class="section__title">The system gets you to <em>90.</em> You take it to <em>100.</em></h2>
+          <p class="eyebrow"><span>01</span> The platform</p>
+          <h2 class="section__title">A clearer view of <em>every decision.</em></h2>
         </div>
         <p class="section__lead">
           Flow, structure, momentum, risk. Read live, explained plain.
@@ -323,8 +486,8 @@ app.innerHTML = `
       <div class="ratio" data-reveal>
         <div class="ratio__cell">
           <span class="ratio__v">90<small>%</small></span>
-          <span class="ratio__k">The system</span>
-          <p>Reads the market. Hits at least 90%.</p>
+          <span class="ratio__k">The AI</span>
+          <p>Does the reading before you look.</p>
         </div>
         <span class="ratio__op" aria-hidden="true">+</span>
         <div class="ratio__cell">
@@ -340,8 +503,26 @@ app.innerHTML = `
         </div>
       </div>
 
+      <div class="workflow" data-reveal>
+        <article class="workflow__card">
+          <span class="workflow__num">Step 01</span>
+          <h3>The market is read</h3>
+          <p>Institutional flow, structure, momentum, and context are weighed in real time.</p>
+        </article>
+        <article class="workflow__card">
+          <span class="workflow__num">Step 02</span>
+          <h3>The case is built</h3>
+          <p>You get a verdict, the evidence behind it, and the exact level that invalidates it.</p>
+        </article>
+        <article class="workflow__card">
+          <span class="workflow__num">Step 03</span>
+          <h3>You make the call</h3>
+          <p>No order is sent until you approve it. You choose whether, when, and how much to trade.</p>
+        </article>
+      </div>
+
       <div class="manifesto" data-reveal>
-        <p>Not a signal feed. Not a bot. <em>A reasoning engine.</em></p>
+        <p>Not a signal feed. Not a black box. <em>A reasoned view of the market.</em></p>
         <p>No copied calls. No blind execution.</p>
       </div>
     </div>
@@ -354,7 +535,7 @@ app.innerHTML = `
           <p class="eyebrow"><span>02</span> Decision records</p>
           <h2 class="section__title">The case, <em>not the call.</em></h2>
         </div>
-        <p class="section__lead">Three records. Evidence, risk, reasoning.</p>
+        <p class="section__lead">Three illustrative records. Evidence, risk, reasoning.</p>
       </div>
 
       <div class="case-tabs" role="tablist" aria-label="Decision records" data-tabs></div>
@@ -363,6 +544,7 @@ app.innerHTML = `
         <div class="case__chart">
           <div class="case__chart-head">
             <span>Market · Structure</span>
+            <span class="case__flag">Read-only analysis</span>
             <span data-field="caseId"></span>
           </div>
           <div class="case__chart-body" data-chart></div>
@@ -399,21 +581,21 @@ app.innerHTML = `
     <div class="wrap">
       <div class="section__head section__head--split" data-reveal>
         <div>
-          <p class="eyebrow"><span>03</span> Execution</p>
-          <h2 class="section__title">Nothing fires <em>on its own.</em></h2>
+          <p class="eyebrow"><span>03</span> Control</p>
+          <h2 class="section__title">You stay <em>in control.</em></h2>
         </div>
         <p class="section__lead">
-          The model reads the market and lays out the case. You decide if it is worth taking.
+          The AI prepares the case. Nothing is sent without your approval.
         </p>
       </div>
 
       <div class="handoff" data-reveal>
         <div class="handoff__grid">
           <article class="handoff__side">
-            <span class="handoff__tag">The model</span>
+            <span class="handoff__tag">The AI</span>
             <h3>Does the reading.</h3>
             <ul>
-              <li>Live institutional flow</li>
+              <li>Live market context</li>
               <li>Structure and momentum</li>
               <li>Risk and invalidation</li>
               <li>A verdict, with reasons</li>
@@ -429,10 +611,23 @@ app.innerHTML = `
             </ul>
           </article>
         </div>
+        <p class="handoff__note">No auto-execution · You approve every order · Full control stays with you</p>
       </div>
     </div>
   </section>
 </main>
+
+<aside class="disclosure" aria-label="Important disclosure">
+  <div class="wrap disclosure__inner">
+    <span class="disclosure__tag">Disclosure</span>
+    <p>
+      ỌGBỌN provides AI-assisted market analysis, not financial advice. Every order
+      requires your approval. Trading involves risk, and past performance does not
+      guarantee future results.       Live market data is provided by CoinGecko and FXRatesAPI;
+      case records shown are illustrative.
+    </p>
+  </div>
+</aside>
 
 <footer class="footer">
   <div class="wrap">
@@ -445,12 +640,13 @@ app.innerHTML = `
         <span>Private node</span>
         <span data-clock>--:--</span>
         <span>Model Ọ-1</span>
+        <span>Private by design</span>
       </div>
     </div>
     <div class="footer__word" aria-hidden="true">ỌGBỌN</div>
     <div class="footer__fine">
       <span>© <span data-year>2026</span> ỌGBỌN</span>
-        <span>Mark · Vite bolt</span>
+        <span>Not financial advice · You decide</span>
     </div>
   </div>
 </footer>
@@ -462,6 +658,218 @@ app.innerHTML = `
 
 const neural = document.querySelector<HTMLCanvasElement>('[data-neural]')
 if (neural) initNeuralCore(neural)
+
+let activeMarket = liveMarkets[0]!
+let activeRequest = 0
+
+function setLiveText(selector: string, value: string) {
+  const element = document.querySelector<HTMLElement>(selector)
+  if (element) element.textContent = value
+}
+
+function marketPeriod(market: Market) {
+  return market.kind === 'crypto' ? '24h' : '10d'
+}
+
+function marketPrice(market: Market, value: number) {
+  const prefix = market.kind === 'crypto' ? '$' : ''
+  return `${prefix}${formatPrice(value, market.digits)}`
+}
+
+function applyMarketChrome(market: Market) {
+  setLiveText('[data-live-badge]', market.badge)
+  setLiveText('[data-live-symbol]', market.symbol)
+  setLiveText('[data-live-name]', market.name)
+  setLiveText('[data-live-source]', market.kind === 'crypto' ? 'Source: CoinGecko' : 'Source: FXRatesAPI')
+  setLiveText('[data-live-period]', `${marketPeriod(market)} change`)
+  setLiveText('[data-live-level-1]', market.kind === 'crypto' ? 'Open' : 'First')
+  setLiveText('[data-live-level-2]', 'High')
+  setLiveText('[data-live-level-3]', market.kind === 'crypto' ? 'Low' : 'Trough')
+  setLiveText(
+    '[data-live-reason]',
+    market.kind === 'crypto'
+      ? 'Live 30-minute candles. Refreshed every 60 seconds.'
+      : 'Live daily closes, last 10 days. Refreshed every 5 minutes.',
+  )
+  document.querySelector('[data-terminal-chart]')?.setAttribute('aria-label', `Live ${market.symbol} chart`)
+  document.querySelectorAll<HTMLButtonElement>('[data-market-id]').forEach((button) => {
+    const selected = button.dataset.marketId === market.id
+    button.classList.toggle('is-active', selected)
+    button.setAttribute('aria-pressed', String(selected))
+  })
+}
+
+function setFeedState(state: 'loading' | 'live' | 'error') {
+  const dot = document.querySelector('.terminal__signal-foot i')
+  dot?.classList.toggle('is-live', state === 'live')
+  dot?.classList.toggle('is-error', state === 'error')
+}
+
+type LiveSnapshot = { values: number[]; high: number; low: number; markup: string }
+const marketCache = new Map<string, LiveSnapshot>()
+
+function renderLiveValues(market: Market, values: number[], high: number, low: number, markup: string, requestId: number) {
+  if (requestId !== activeRequest) return
+  marketCache.set(market.id, { values, high, low, markup })
+  const chart = document.querySelector<HTMLElement>('[data-terminal-chart]')
+  if (chart) {
+    chart.innerHTML = markup
+    chart.classList.remove('is-refreshing')
+  }
+
+  const first = values[0]!
+  const last = values[values.length - 1]!
+  const change = ((last - first) / first) * 100
+  const up = change >= 0
+  const period = marketPeriod(market)
+
+  setLiveText('[data-live-price]', marketPrice(market, last))
+  setLiveText('[data-live-session]', up ? 'UP' : 'DOWN')
+  setLiveText('[data-live-change-main]', `${up ? '+' : ''}${change.toFixed(2)}%`)
+  setLiveText('[data-live-open]', marketPrice(market, first))
+  setLiveText('[data-live-high]', marketPrice(market, high))
+  setLiveText('[data-live-low]', marketPrice(market, low))
+  setLiveText('[data-live-status]', 'Live feed connected')
+
+  const changeEl = document.querySelector<HTMLElement>('[data-live-change]')
+  if (changeEl) {
+    changeEl.textContent = `${up ? '+' : ''}${change.toFixed(2)}% · ${period}`
+    changeEl.classList.toggle('is-up', up)
+    changeEl.classList.toggle('is-down', !up)
+  }
+  document.querySelector('[data-live-session]')?.classList.toggle('is-down', !up)
+  setFeedState('live')
+}
+
+function applyCachedMarket(market: Market, requestId: number) {
+  const cached = marketCache.get(market.id)
+  if (cached) {
+    renderLiveValues(market, cached.values, cached.high, cached.low, cached.markup, requestId)
+    return true
+  }
+  return false
+}
+
+function showLiveFeedError(market: Market, requestId: number) {
+  if (requestId !== activeRequest) return
+  const chart = document.querySelector<HTMLElement>('[data-terminal-chart]')
+  if (chart) {
+    chart.innerHTML = '<p class="terminal__chart-empty">Live feed unavailable — retrying…</p>'
+    chart.classList.remove('is-refreshing')
+  }
+  setLiveText('[data-live-status]', `${market.symbol} feed unavailable — retrying`)
+  setFeedState('error')
+}
+
+async function loadCrypto(market: Market, requestId: number) {
+  const url = `https://api.coingecko.com/api/v3/coins/${market.coinId}/ohlc?vs_currency=usd&days=1`
+  const response = await fetch(url, { headers: { accept: 'application/json' }, cache: 'no-store' })
+  if (!response.ok) throw new Error(`Feed responded ${response.status}`)
+  const payload: unknown = await response.json()
+  if (!Array.isArray(payload)) throw new Error('Unexpected feed response')
+
+  const candles = payload.filter(
+    (item): item is Ohlc =>
+      Array.isArray(item) &&
+      item.length >= 5 &&
+      item.slice(0, 5).every((value) => typeof value === 'number' && Number.isFinite(value)),
+  )
+  if (candles.length < 10) throw new Error('Not enough candles')
+
+  renderLiveValues(
+    market,
+    candles.map((candle) => candle[4]!),
+    Math.max(...candles.map((candle) => candle[2]!)),
+    Math.min(...candles.map((candle) => candle[3]!)),
+    terminalChartMarkup(candles, market.symbol, market.digits),
+    requestId,
+  )
+}
+
+async function loadFx(market: Market, requestId: number) {
+  const start = new Date(Date.now() - 14 * 86400000).toISOString().slice(0, 10)
+  const end = new Date().toISOString().slice(0, 10)
+  const url = `https://api.fxratesapi.com/timeseries?start_date=${start}&end_date=${end}&base=${market.base}&currencies=${market.quote}`
+  const response = await fetch(url, { headers: { accept: 'application/json' }, cache: 'no-store' })
+  if (!response.ok) throw new Error(`Feed responded ${response.status}`)
+  const payload: unknown = await response.json()
+  if (typeof payload !== 'object' || payload === null) throw new Error('Unexpected feed response')
+
+  const rates = (payload as { success?: unknown; rates?: unknown }).rates
+  if ((payload as { success?: unknown }).success !== true || typeof rates !== 'object' || rates === null) {
+    throw new Error('Unexpected feed response')
+  }
+
+  const values = Object.entries(rates as Record<string, Record<string, unknown>>)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .slice(-10)
+    .map(([, entry]) => entry[market.quote!])
+    .filter((value): value is number => typeof value === 'number' && Number.isFinite(value))
+  if (values.length < 5) throw new Error('Not enough rates')
+
+  renderLiveValues(
+    market,
+    values,
+    Math.max(...values),
+    Math.min(...values),
+    fxChartMarkup(values, market.symbol, market.digits),
+    requestId,
+  )
+}
+
+async function loadLiveFeed(market: Market = activeMarket, silent = false) {
+  const requestId = ++activeRequest
+  const chart = document.querySelector<HTMLElement>('[data-terminal-chart]')
+  if (!silent) {
+    applyMarketChrome(market)
+    const cached = applyCachedMarket(market, requestId)
+    chart?.classList.toggle('is-refreshing', !cached)
+  }
+  try {
+    if (market.kind === 'crypto') await loadCrypto(market, requestId)
+    else await loadFx(market, requestId)
+  } catch {
+    showLiveFeedError(market, requestId)
+  }
+}
+
+const marketToggle = document.querySelector<HTMLButtonElement>('[data-market-toggle]')
+const marketMenu = document.querySelector<HTMLElement>('[data-market-menu]')
+const marketOptions = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-market-id]'))
+
+function setMarketMenu(open: boolean) {
+  marketMenu?.toggleAttribute('hidden', !open)
+  marketToggle?.setAttribute('aria-expanded', String(open))
+}
+
+marketToggle?.addEventListener('click', () => setMarketMenu(marketMenu?.hasAttribute('hidden') ?? true))
+
+marketOptions.forEach((button, index) => {
+  button.addEventListener('click', () => {
+    const market = liveMarkets.find((item) => item.id === button.dataset.marketId)
+    setMarketMenu(false)
+    marketToggle?.focus()
+    if (!market || market.id === activeMarket.id) return
+    activeMarket = market
+    void loadLiveFeed(market)
+  })
+  button.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    event.preventDefault()
+    const step = event.key === 'ArrowDown' ? 1 : marketOptions.length - 1
+    marketOptions[(index + step) % marketOptions.length]!.focus()
+  })
+})
+
+document.addEventListener('click', (event) => {
+  if (event.target instanceof Element && !event.target.closest('.terminal__pair')) setMarketMenu(false)
+})
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') setMarketMenu(false)
+})
+
+void loadLiveFeed()
+window.setInterval(() => void loadLiveFeed(activeMarket, true), 60000)
 
 /* ------------------------------------------------------------------
    Decision records
