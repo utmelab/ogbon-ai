@@ -27,7 +27,14 @@ app.innerHTML = `
   </header>
 
   <main class="pay__main">
+    <div class="wrap pay__layout">
     <section class="pay__card" aria-labelledby="pay-title">
+      <div class="flow-steps" aria-label="Activation progress">
+        <span class="flow-steps__item is-done">01 · Request</span>
+        <span class="flow-steps__item is-current">02 · Payment</span>
+        <span class="flow-steps__item">03 · Access</span>
+      </div>
+
       <div class="purchase__overlay" data-overlay aria-hidden="true">
         <div class="purchase__overlay-card" data-overlay-card>
           <div class="purchase__spinner" data-spinner aria-hidden="true"></div>
@@ -88,6 +95,28 @@ app.innerHTML = `
 
       <p class="pay__fine">Send the exact BTC amount shown above. Access is granted after confirmation.${email ? ` Receipt: ${escapeHtml(email)}` : ''}</p>
     </section>
+
+    <aside class="pay__aside" aria-label="Activation details">
+      <div class="pay__aside-card">
+        <span class="pay__aside-k">What happens next</span>
+        <h2>Three steps to your seat.</h2>
+        <ol>
+          <li>Send the exact BTC amount shown.</li>
+          <li>Upload the transfer screenshot as proof.</li>
+          <li>Your key is issued after manual confirmation.</li>
+        </ol>
+      </div>
+      <div class="pay__aside-card pay__aside-card--note">
+        <span class="pay__aside-k">Your control</span>
+        <p>Analysis is read-only. Once inside, every trade decision and order remains yours.</p>
+        <p class="pay__note">No funds are managed and no trading service is provided.</p>
+      </div>
+      <div class="pay__aside-card pay__aside-card--compact">
+        <span class="pay__aside-k">Support</span>
+        <p>Keep your payment proof until access is confirmed.</p>
+      </div>
+    </aside>
+    </div>
   </main>
 </div>
 `
@@ -149,7 +178,11 @@ async function getBtcUsd() {
     },
   ]
   for (const load of endpoints) {
-    try { return await load() } catch {}
+    try {
+      return await load()
+    } catch {
+      // Try next endpoint.
+    }
   }
   throw new Error('unavailable')
 }

@@ -6,7 +6,7 @@ const json = (data: unknown, status = 200) =>
     headers: { 'content-type': 'application/json; charset=utf-8' },
   })
 
-export const onRequestPost = async ({ request, env }: { request: Request; env: any }) => {
+export const onRequestPost = async ({ request, env }: { request: Request; env: Record<string, string | undefined> }) => {
   let body: { email?: string }
   try {
     body = await request.json()

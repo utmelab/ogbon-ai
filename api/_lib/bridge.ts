@@ -3,7 +3,7 @@ type NodeRequest = {
   headers: Record<string, string | string[] | undefined>
   url?: string
   body?: unknown
-  on?: (event: string, listener: (...args: any[]) => void) => void
+  on?: (event: string, listener: (...args: unknown[]) => void) => void
 }
 
 type NodeResponse = {

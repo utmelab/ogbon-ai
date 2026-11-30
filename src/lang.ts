@@ -48,8 +48,12 @@ export function initLang() {
     }
   })
 
-  ;(window as any).googleTranslateElementInit = () => {
-    const g = (window as any).google
+  const win = window as Window & {
+    googleTranslateElementInit?: () => void
+    google?: { translate?: { TranslateElement?: new (opts: { pageLanguage: string; autoDisplay: boolean }, id: string) => void } }
+  }
+  win.googleTranslateElementInit = () => {
+    const g = win.google
     if (!g?.translate?.TranslateElement) return
     new g.translate.TranslateElement({ pageLanguage: 'en', autoDisplay: false }, 'google_translate_element')
   }

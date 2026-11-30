@@ -30,7 +30,7 @@ async function ensureBucket(env: StorageEnv) {
   return { client, endpoint: endpoint.replace(/\/$/, ''), bucket }
 }
 
-export async function uploadProof(env: StorageEnv, file: File, email: string) {
+export async function uploadProof(env: StorageEnv, file: File) {
   const { client, endpoint, bucket } = await ensureBucket(env)
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120) || 'proof'
   const key = `proofs/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${safeName}`

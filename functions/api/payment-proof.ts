@@ -8,7 +8,7 @@ const json = (data: unknown, status = 200) =>
     headers: { 'content-type': 'application/json; charset=utf-8' },
   })
 
-export const onRequestPost = async ({ request, env }: { request: Request; env: any }) => {
+export const onRequestPost = async ({ request, env }: { request: Request; env: Record<string, string | undefined> }) => {
   try {
     const form = await request.formData()
     const email = String(form.get('email') || '').trim().toLowerCase()
@@ -21,7 +21,7 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: a
       return json({ ok: false, error: 'Only image files are allowed.' }, 400)
     }
 
-    const uploaded = await uploadProof(env, file, email)
+    const uploaded = await uploadProof(env, file)
     const sql = await getDb(env)
     await sql`INSERT INTO payment_proofs (email, file_name, file_key, content_type, size_bytes, status)
       VALUES (${email || null}, ${file.name}, ${uploaded.key}, ${file.type || null}, ${file.size}, ${'received'})`

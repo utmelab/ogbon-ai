@@ -8,7 +8,7 @@ const json = (data: unknown, status = 200) =>
 
 const FALLBACK_INVITE_CODE = 'OGBN2026'
 
-export const onRequestPost = async ({ request, env }: { request: Request; env: any }) => {
+export const onRequestPost = async ({ request, env }: { request: Request; env: Record<string, string | undefined> }) => {
   let body: { name?: string; email?: string; market?: string; experience?: string; invite?: string }
   try {
     body = await request.json()

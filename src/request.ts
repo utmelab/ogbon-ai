@@ -30,6 +30,12 @@ app.innerHTML = `
 
   <main class="access__main">
     <section class="access__card" aria-labelledby="request-title">
+      <div class="flow-steps" aria-label="Activation progress">
+        <span class="flow-steps__item is-current">01 · Request</span>
+        <span class="flow-steps__item">02 · Payment</span>
+        <span class="flow-steps__item">03 · Access</span>
+      </div>
+
       <p class="kicker">
         <span class="kicker__dot" aria-hidden="true"></span>
         Private node
@@ -68,6 +74,9 @@ app.innerHTML = `
           <span class="btn__arrow" aria-hidden="true">→</span>
         </button>
         <p class="access__status" role="status" aria-live="polite" data-status>All fields are required.</p>
+        <p class="access__fine access__fine--sub">
+          Your details are used to review this request. Access is limited and reviewed manually.
+        </p>
       </form>
     </section>
 
@@ -128,7 +137,9 @@ form?.addEventListener('submit', async (event) => {
       if (status) { status.textContent = 'Unauthorized activation code.'; status.dataset.tone = 'alert' }
       return
     }
-  } catch {}
+  } catch {
+    // Continue to purchase flow; server-side request is best-effort here.
+  }
 
   setFlow({ step: 'purchase', name, email, market, experience })
   sessionStorage.setItem('ogbon_request_email', email)

@@ -23,6 +23,12 @@ app.innerHTML = `
 
   <main class="access__main">
     <section class="access__card" aria-labelledby="access-title">
+      <div class="flow-steps" aria-label="Access progress">
+        <span class="flow-steps__item is-current">01 · Sign in</span>
+        <span class="flow-steps__item">02 · Verify key</span>
+        <span class="flow-steps__item">03 · Enter system</span>
+      </div>
+
       <div class="purchase__overlay" data-overlay aria-hidden="true">
         <div class="purchase__overlay-card purchase__overlay-card--error">
           <p class="purchase__overlay-k" style="color:var(--ember)">Access denied</p>
@@ -77,6 +83,9 @@ app.innerHTML = `
 
       <p class="access__fine">
         By continuing, you confirm you are an authorized operator.
+      </p>
+      <p class="access__fine access__fine--sub">
+        Keys are issued to one operator and never shared. Access is analysis-only.
       </p>
     </section>
 
@@ -170,7 +179,9 @@ form?.addEventListener('submit', async (event) => {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify(payload),
     })
-  } catch {}
+  } catch {
+    // Intentionally ignore; overlay shows the access-denied state.
+  }
 
   window.setTimeout(() => {
     showOverlay()
